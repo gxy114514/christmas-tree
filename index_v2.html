@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#020207">
+<title>Merry Christmas</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020207}
+canvas{display:block;width:100%;height:100%}
+#again{position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));padding:8px 13px;border:1px solid #dcb9df66;border-radius:20px;background:#090610aa;color:#f8eafa;font-size:12px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><button id="again">重新播放</button>
+<script>
+(()=>{
+const c=document.getElementById('c'),g=c.getContext('2d',{alpha:false});
+const TAU=Math.PI*2,rand=(a,b)=>a+Math.random()*(b-a);
+let W,H,D,scale,ox,oy,tree,stars=[],dust=[],start=performance.now(),last=0,raf;
+const BASE={w:960,h:540,treeX:350,top:70,bottom:470,treeW:245};
+function fit(){
+ W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,1.5);c.width=W*D;c.height=H*D;
+ // Use the original 16:9 composition; portrait is a crop/stacked adaptation.
+ scale=Math.min(W/960,H/540);ox=(W-960*scale)/2;oy=(H-540*scale)/2;
+ if(H>W){scale=Math.min(W/420,H/760);ox=(W-420*scale)/2;oy=(H-760*scale)/2}
+ g.setTransform(D,0,0,D,0,0);build();
+}
+function build(){
+ tree=document.createElement('canvas');tree.width=960*D;tree.height=540*D;
+ const x=tree.getContext('2d');x.scale(D,D);
+ const cx=350,top=68,base=466,h=base-top,R=125;
+ // soft pink pool under the tree
+ let glow=x.createRadialGradient(cx,base+5,2,cx,base+5,185);
+ glow.addColorStop(0,'rgba(255,215,250,.42)');glow.addColorStop(.28,'rgba(255,178,238,.16)');glow.addColorStop(1,'rgba(255,160,230,0)');
+ x.fillStyle=glow;x.fillRect(cx-190,base-20,380,90);
+ // Dark inner silhouette gives the tree depth.
+ const sil=x.createLinearGradient(cx-R,0,cx+R,0);
+ sil.addColorStop(0,'rgba(38,19,43,.0)');sil.addColorStop(.5,'rgba(70,37,71,.22)');sil.addColorStop(1,'rgba(38,19,43,0)');
+ x.fillStyle=sil;x.beginPath();x.moveTo(cx,top);x.lineTo(cx+R,base);x.lineTo(cx-R,base);x.closePath();x.fill();
+ // Tiered fir branches, many tapered strokes with fine needles.
+ const tiers=11;
+ for(let k=0;k<tiers;k++){
+  const yy=top+22+k*34, f=(yy-top)/h, half=R*Math.pow(f,.82);
+  for(let b=0;b<13;b++){
+   const yy2=yy+rand(-4,5), side=b%2?1:-1, len=half*rand(.55,1.03);
+   x.beginPath();x.moveTo(cx,yy2-4);x.quadraticCurveTo(cx+side*len*.55,yy2+rand(3,10),cx+side*len,yy2+rand(-2,5));
+   x.strokeStyle=`rgba(${rand(160,205)|0},${rand(118,158)|0},${rand(170,205)|0},${rand(.10,.24)})`;x.lineWidth=rand(1,3);x.stroke();
+   for(let n=0;n<28;n++){
+    const q=rand(.15,1),px=cx+side*len*q,py=yy2+q*rand(-1,9);
+    x.beginPath();x.moveTo(px,py);x.lineTo(px+side*rand(2,8),py-rand(1,5));
+    x.strokeStyle=`rgba(255,${rand(190,230)|0},${rand(235,255)|0},${rand(.08,.28)})`;x.lineWidth=rand(.35,1.1);x.stroke();
+   }
+  }
+ }
+ // Dense sparkling particles, distributed inside an upright conical fir.
+ for(let i=0;i<15000;i++){
+  const v=Math.sqrt(Math.random()), y=top+v*h, maxR=R*v*.96;
+  const xx=cx+rand(-maxR,maxR), edge=Math.abs(xx-cx)/Math.max(1,maxR);
+  if(Math.random()<.18+edge*.15)continue;
+  const yy=y+rand(-4,4),r=rand(.25,1.25),a=rand(.14,.8);
+  const bright=Math.random()<.12;
+  x.fillStyle=bright?`rgba(255,245,255,${a})`:`rgba(255,${rand(195,226)|0},${rand(228,250)|0},${a})`;
+  x.beginPath();x.arc(xx,yy,r,0,TAU);x.fill();
+ }
+ // Soft snow-like luminous bokeh within the silhouette.
+ for(let i=0;i<900;i++){
+  const v=Math.sqrt(Math.random()),y=top+v*h,rr=R*v*.9,xx=cx+rand(-rr,rr);
+  const r=rand(.35,2.2);x.fillStyle=`rgba(255,224,251,${rand(.12,.48)})`;x.beginPath();x.arc(xx,y,r,0,TAU);x.fill();
+ }
+ // Bright spiral garland winding from the tip to the foot.
+ for(let pass=0;pass<3;pass++){
+  x.beginPath();const steps=1100;
+  for(let i=0;i<=steps;i++){
+   const p=i/steps,y=top+12+p*(h-15),rad=R*Math.pow(p,.92)*.96;
+   const a=p*TAU*7.2,xx=cx+Math.sin(a)*rad;
+   i?x.lineTo(xx,y):x.moveTo(xx,y);
+  }
+  x.lineCap='round';x.strokeStyle=['rgba(255,177,242,.18)','rgba(255,203,248,.58)','rgba(255,250,255,.92)'][pass];
+  x.lineWidth=[13,3.2,.85][pass];x.shadowColor='#ffb5ef';x.shadowBlur=[22,12,5][pass];x.stroke();x.shadowBlur=0;
+ }
+ // Heart-shaped topper.
+ x.save();x.translate(cx,top-4);x.shadowColor='#ffc4f2';x.shadowBlur=18;x.fillStyle='#ffe8fb';x.strokeStyle='#ffb9ed';x.lineWidth=1.3;
+ x.beginPath();x.moveTo(0,13);x.bezierCurveTo(-34,-10,-26,-33,-9,-30);x.bezierCurveTo(-2,-29,0,-23,2,-19);x.bezierCurveTo(17,-42,42,-26,31,-5);x.bezierCurveTo(24,7,9,17,0,24);x.closePath();x.fill();x.stroke();x.restore();
+ // Star-like sparkling floor reflection.
+ x.save();let floor=x.createRadialGradient(cx,base+8,1,cx,base+8,125);floor.addColorStop(0,'rgba(255,236,255,.7)');floor.addColorStop(.2,'rgba(255,192,244,.22)');floor.addColorStop(1,'rgba(255,192,244,0)');x.fillStyle=floor;x.fillRect(cx-130,base-5,260,45);x.restore();
+ // Background star positions are static for cheap rendering.
+ stars=Array.from({length:260},()=>({x:rand(0,960),y:rand(0,540),r:rand(.25,1.1),p:rand(0,TAU),s:rand(.4,1.8)}));
+ dust=Array.from({length:520},()=>({x:rand(-130,130),y:rand(80,470),r:rand(.3,1.3),p:rand(0,TAU),s:rand(.5,2)}));
+}
+function drawGift(t){
+ const p=Math.min(1,t/6),x=350+Math.sin(t*1.4)*55,y=120+p*270;
+ g.save();g.globalAlpha=Math.max(0,1-p*.65);
+ // luminous comet tail
+ g.beginPath();for(let i=0;i<45;i++){let q=i/44,xx=x-Math.sin((t-q*.5)*1.4)*55,yy=y-q*90;i?g.lineTo(xx,yy):g.moveTo(xx,yy)}
+ g.strokeStyle='rgba(255,220,251,.65)';g.lineWidth=1.1;g.shadowColor='#ffb6ef';g.shadowBlur=12;g.stroke();
+ g.translate(x,y);g.shadowColor='#ffd0f4';g.shadowBlur=14;
+ g.fillStyle='#d9b3d2';g.fillRect(-10,-8,20,18);g.fillStyle='#fff0fb';g.fillRect(-12,-11,24,5);g.fillRect(-2,-10,4,20);
+ g.beginPath();g.ellipse(-5,-14,5,3,-.5,0,TAU);g.ellipse(5,-14,5,3,.5,0,TAU);g.strokeStyle='#ffeafa';g.lineWidth=1.6;g.stroke();g.restore();
+}
+function drawWords(t){
+ const a=Math.max(0,Math.min(1,(t-13)/1.8));if(!a)return;
+ g.save();g.globalAlpha=a;g.textAlign='left';g.shadowColor='#f6c5ed';g.shadowBlur=9;
+ g.fillStyle='#fff0fb';g.font='italic 27px "Brush Script MT","Segoe Script",cursive';g.fillText('Merry Christmas',600,205);
+ g.shadowBlur=3;g.fillStyle='#f8eefa';g.font='15px "Noto Serif SC",serif';g.fillText('To: 亲爱的你',603,240);
+ const lines=['愿你被幸福与温柔包围','愿生活有惊喜，岁岁常欢愉','愿所有美好的未来','都如期而至','愿平安喜乐，万事胜意。'];
+ lines.forEach((s,i)=>g.fillText(s,603,273+i*25));g.restore();
+}
+function render(now){
+ raf=requestAnimationFrame(render);if(now-last<30)return;last=now;
+ const t=(now-start)/1000;g.setTransform(D,0,0,D,0,0);g.fillStyle='#020207';g.fillRect(0,0,W,H);
+ g.save();g.translate(ox,oy);g.scale(scale,scale);
+ // Star field and soft twinkles.
+ for(const s of stars){let a=.15+.55*(.5+.5*Math.sin(t*s.s+s.p));g.fillStyle=`rgba(240,222,250,${a})`;g.fillRect(s.x,s.y,s.r,s.r)}
+ // Reveal the tree as a soft light slowly resolves into detail.
+ if(t>5){
+  const a=Math.min(1,(t-5)/4);g.save();g.globalAlpha=a;g.drawImage(tree,0,0,960,540);g.restore();
+  // a few moving sparkle flecks, never thousands of per-frame operations
+  g.save();g.globalCompositeOperation='lighter';
+  for(let i=0;i<55;i++){let p=dust[i*7],xx=350+p.x,yy=p.y+Math.sin(t*p.s+p.p)*4;
+   g.globalAlpha=.18+.6*(.5+.5*Math.sin(t*2+p.p));g.fillStyle='#fff0ff';g.beginPath();g.arc(xx,yy,p.r,0,TAU);g.fill()}
+  g.restore();
+ }
+ if(t<7)drawGift(t);
+ drawWords(t);
+ g.restore();
+}
+function play(){cancelAnimationFrame(raf);start=performance.now();last=0;raf=requestAnimationFrame(render)}
+document.getElementById('again').addEventListener('click',play);
+addEventListener('resize',fit,{passive:true});fit();play();
+})();
+</script></body></html>
